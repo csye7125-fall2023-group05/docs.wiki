@@ -150,8 +150,20 @@ ansible all -m apt -a upgrade=dist --become --ask-become-pass
 
 ## 📖 Playbooks 
 - Before Ansible runs any playbooks or before running any commands on servers it will `First Gather Facts` and do the further things. 
-- To disable fact gathering for a play, set the gather_facts key to no
-- Write roles its like modules in Terraform 
+- To disable fact gathering for a play, set the `gather_facts` key to no
+- Follow a proper directory structure for defining an ansible playbook. [Ref](https://docs.ansible.com/ansible/latest/tips_tricks/sample_setup.html#sample-directory-layout)
+
+```yaml
+# create the playbook
+---
+
+- hosts: all
+  become: true
+  tasks:
+    - name: "install the apache2 package"
+      apt:
+        name: apache2
+```
 
 ```bash
 # Run the playbook
