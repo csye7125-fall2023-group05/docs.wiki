@@ -4,7 +4,7 @@ The very basics on how to get started with Ansible
 
 [Install Ansible on your workstation](https://docs.ansible.com/ansible/latest/installation_guide/intro_installation.html)
 
-## 🔐 `Configure SSH keys`
+## 🔐 Configure SSH keys
 - Install ssh key pair on your `workstation` and `servers`
   - Generate ssh key-pair
   ```shell
@@ -227,7 +227,8 @@ ansible-playbook --ask-become-pass file_management.yml
 - It is a module that can be used to start, stop, restart, or reload services on remote hosts. This is useful for managing the state of services, especially when deploying updates or changes.
 
 ```yaml
-# changes related to start httpd automatically and also enabling it in case the server goes down to restart httpd automatically
+# changes related to start httpd automatically and 
+# enabling it in case the server goes down to restart httpd automatically
 - name: start and enable httpd (CentOS)
      tags: apache,centos,httpd
      service:
