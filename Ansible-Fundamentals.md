@@ -40,11 +40,20 @@ The very basics on how to get started with Ansible
 ## ⏱️ Connection check
 - In order to check the connection to all the servers from the main where ansible is installed 
 
+```ini
+# create a file `inventory`
+# this contains server hostnames and ips
+10.0.0.136
+pihole
+```
+
 ```bash
-# this will create a connection and check if everything is fine and we are able to connect
-# here the path till ssh private is given and the key name is ansible (private key)
-# inventory contains all the server ips to which using this key the ansible main machine going to connect.
-ansible all --key-file ~/.ssh/<keyname> -i inventory - ping
+# this will create a connection and check if we can connect to our servers
+# here the path till ssh private is given and the key name is `ansible` (private key)
+# inventory contains all the server ips to which using this key the ansible workstation is going to connect.
+# -i is for the inventory file
+# -m is for the module
+ansible all --key-file ~/.ssh/<keyname> -i inventory -m ping
 ```
 
 ```bash
@@ -63,29 +72,81 @@ ansible all -m gather_facts
 ansible all -m gather_facts --limit <server-ip-or-hostname>
 ```
 
-## ⌨️ AdHoc Commands 
-- Some commands which require sudo previliges to work with.
-- The sudo thing can be achieved using the below syntax.
+### Ansible config file
+
+The `ansible.cfg` file can be used to setup some default values when running the ansible command.
+
+> NOTE: There is a default `ansible.cfg` file in `/etc/ansible/`, but the one we create in our working dir will take priority over the one defined in `/etc/ansible`.
+
+```ini
+# this file is read by ansible when we run it
+[defaults]
+inventory = <filename>
+private_key_file = ~/.ssh/<filename>
+```
+This will help us shorten our ansible commands and avoid passing long command line options.
+
 ```bash
-#Tell ansible to use sudo (become)
+# previous command:
+# ansible all --key-file ~/.ssh/<filename> -i inventory -m ping
+# is shortened to:
+ansible all -m ping
+``` 
+
+Output:
+```txt
+pihole | SUCCESS => {
+    "ansible_facts": {
+        "discovered_interpreter_python": "/usr/bin/python3"
+    },
+    "changed": false,
+    "ping": "pong"
+}
+```
+
+## ⌨️ AdHoc Commands 
+- Some commands which require sudo privileges to work with.
+- Elevated privileges can be achieved using the below syntax.
+
+```bash
+# Tell ansible to use sudo (become) -> asks for password!
 ansible all -m apt -a update_cache=true --become --ask-become-pass
+# -m apt is for ubuntu/debian distros
+```
+
+Output: 
+
+```txt
+BECOME password:
+pihole | CHANGED => {
+    "ansible_facts": {
+        "discovered_interpreter_python": "/usr/bin/python3"
+    },
+    "cache_update_time": 1695323800,
+    "cache_updated": true,
+    "changed": true
+}
 ```
 
 ```bash
-#Install a package named tmux via the apt module
+# Install a package named tmux via the apt module
 # Equivalent to sudo apt-get install tmux 
 ansible all -m apt -a name=tmux --become --ask-become-pass
 ```
 
+> To check what command was run by ansible on all your servers, login to any one server, navigate to `/var/log/apt/history.log` file.
+
 ```bash
-#Install a package via the apt module, and also make sure it’s the latest version available
+# Install a package via the apt module, and also make sure it’s the latest version available
 ansible all -m apt -a "name=snapd state=latest" --become --ask-become-pass
 ```
 
 ```bash
-#Upgrade all the package updates that are available
+# Upgrade all the package updates that are available
 ansible all -m apt -a upgrade=dist --become --ask-become-pass
 ```
+
+> Learn more about apt modules here: [ansible.builtin.apt module](https://docs.ansible.com/ansible/latest/collections/ansible/builtin/apt_module.html#ansible-collections-ansible-builtin-apt-module)
 
 ## 📖 Playbooks 
 - Before Ansible runs any playbooks or before running any commands on servers it will `First Gather Facts` and do the further things. 
