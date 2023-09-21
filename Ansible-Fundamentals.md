@@ -21,6 +21,10 @@ The very basics on how to get started with Ansible
   # comand to copy ssh public key from the main workstation to the server in order for the main server to talk to the target server
   ssh-copy-id -i ~/.ssh/<keyname>.pub <server-ip-or-hostname> 
   ```
+  - List active keys:
+  ```shell
+  ssh-add -L
+  ```
   - Remove an ssh-key:
   ```shell
   ssh-add -D <keyname>
