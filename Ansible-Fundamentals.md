@@ -170,7 +170,7 @@ ansible all -m apt -a upgrade=dist --become --ask-become-pass
  ansible-playbook --ask-become-pass install_apache.yml
 ```
 
-## 🎯 Conditionals
+## 🎯 Targeting specific nodes
 - Lets say you 3 servers one for front end, second one contains some business logic as in REST API, and last one is a DB server
 - So, we would have to target specific servers for specific configurations
 - Need to create groups in inventory file, ex: one for `db_servers`, `file_servers`, `web_servers`
@@ -186,53 +186,81 @@ ansible all -m apt -a upgrade=dist --become --ask-become-pass
 
 [file_servers]
 172.16.250.134
+
+[workstations]
+172.16.250.135
 ```
 
 ```yaml
-# changes in the yml file 
 ---
- 
- - hosts: all
-   become: true
-   tasks: # here we are updating all the systems before any new operations are to be performed
+# target specific nodes
+# ansible-playbook --ask-become-pass site.yml
 
-   - name: install updates (CentOS)
-     dnf:
-       update_only: yes
-       update_cache: yes
-     # we can use the various variables that we get using the module `gather_facts`
-     when: ansible_distribution == "CentOS"
- 
-   - name: install updates (Ubuntu)
-     apt:
-       upgrade: dist
-       update_cache: yes
-     when: ansible_distribution == "Ubuntu"
- 
-  # here we are targeting specific servers mentioned in the inventory file grouping
- - hosts: web_servers
-   become: true
-   tasks:
- 
-   - name: install apache and php for Ubuntu servers
-     apt:
-       name:
-         - apache2
-         - libapache2-mod-php
-       state: latest
-     when: ansible_distribution == "Ubuntu"
- 
-   - name: install apache and php for CentOS servers
-     dnf:
-       name:
-         - httpd
-         - php
-       state: latest
-     when: ansible_distribution == "CentOS"
+# runs on all servers
+- hosts: all
+  become: true
+  tasks:
+    # `pre_tasks:` can be used with roles when we want to mandate some things to run before others
+    - name: install updates (CentOS)
+      dnf:
+        update_only: true
+        update_cache: true
+      when: ansible_distribution = "CentOS"
 
+    - name: install updates (Ubuntu)
+      apt:
+        upgrade: dist
+        update_cache: true
+      when: ansible_distribution == "Ubuntu"
+
+# runs only on web_servers defined in the `inventory` file
+- hosts: web_servers
+  become: true
+  tasks:
+    - name: "install the apache2 and php package for Ubuntu"
+      apt:
+        name:
+          - apache2
+          - libapache2-mod-php
+        state: latest
+      when: ansible_distribution == "Ubuntu"
+
+    - name: "install the apache and php package for CentOS"
+      dnf:
+        name:
+          - httpd
+          - php
+        state: latest
+      when: ansible_distribution == "CentOS"
+
+# runs only on db_servers defined in the `inventory` file
+- hosts: db_servers
+  become: true
+  tasks:
+    - name: install mariadb package (CentOS)
+      dnf:
+        name: mariadb
+        state: latest
+      when: ansible_distribution == "CentOS"
+
+    - name: install mariadb package (Ubuntu)
+      apt:
+        name: mariadb-server
+        state: latest
+      when: ansible_distribution == "Ubuntu"
+
+# runs only on file_servers defined in the `inventory` file
+- hosts: file_servers
+  become: true
+  tasks:
+    - name: install samba package
+      package:
+        name: samba
+        state: latest
 ```
 
 - To include multiple distros in a single task:
+
 ```yaml
 ---
 tasks:
@@ -242,7 +270,7 @@ tasks:
       when: ansible_distribution in ["Debian", "Ubuntu"]
 ```
 
-## 📑 Consolidated playbooks (w/ variables)
+## 📑 Consolidated playbooks (w/ variables & conditionals)
 
 - We can make the above playbook even more modular and use variables in places for an easier configuration.
 
@@ -250,9 +278,10 @@ tasks:
 
 ```ini
 # inventory
-10.0.0.136 apache_package=apache2 php_package=libapache2-mod-php
-10.0.0.146 apache_package=apache2 php_package=libapache2-mod-php
-pihole  apache_package=httpd php_package=php
+172.16.250.132 apache_package=apache2 php_package=libapache2-mod-php
+172.16.250.248 apache_package=apache2 php_package=libapache2-mod-php
+172.16.250.133 apache_package=apache2 php_package=libapache2-mod-php
+172.16.250.134 apache_package=httpd php_package=php
 ```
 
 ```yaml
@@ -275,8 +304,8 @@ pihole  apache_package=httpd php_package=php
     - name: "install the apache and php package for CentOS"
       dnf:
         name:
-          - httpd
-          - php
+          - "{{ apache_package }}"
+          - "{{ php_package }}"
         state: latest
         update_cache: true
       when: ansible_distribution == "CentOS"
@@ -309,15 +338,94 @@ We can further shorten our `yaml` file to a single play by defining a single `pa
 > NOTE: It can be argued that `package` may or may not be the best way to handle multi-distribution linux shop since we are hard-coding the package names. But this again is scenario and admin based.
 
 ## 🏷️ Tags
-- Used to run `SPECIFIC TASK` in the playbook instead of running all the tasks for testing just one change in one task
-- So, we dont need to run all the tasks just for one change in other task
-- We `Tag` all the tasks and then based on that tag we can run that particular task and skip all the other tasks 
-  
-  
+- Used to run `SPECIFIC TASK` in the playbook instead of running all the tasks for testing just one change in one task.
+- So, we dont need to run all the tasks just for one change in other task.
+- We `Tag` all the tasks and then based on that tag we can run that particular task and skip all the other tasks.
+
+```yaml
+---
+# target specific nodes
+# ansible-playbook --ask-become-pass site.yml
+
+# runs on all servers
+- hosts: all
+  become: true
+  tasks:
+    # `pre_tasks:` can be used with roles when we want to mandate some things to run before others
+    - name: install updates (CentOS)
+      tags: always
+      # dnf:
+      #   update_only: true
+      #   update_cache: true
+      # when: ansible_distribution = "CentOS"
+
+    - name: install updates (Ubuntu)
+      tags: always
+      # apt:
+      #   upgrade: dist
+      #   update_cache: true
+      # when: ansible_distribution == "Ubuntu"
+
+# runs only on web_servers defined in the `inventory` file
+- hosts: web_servers
+  become: true
+  tasks:
+    - name: "install the apache2 and php package for Ubuntu"
+      tags: apache,apache2, ubuntu
+      # apt:
+      #   name:
+      #     - apache2
+      #     - libapache2-mod-php
+      #   state: latest
+      # when: ansible_distribution == "Ubuntu"
+
+    - name: "install the apache and php package for CentOS"
+      tags: apache,centos,https
+      # dnf:
+      #   name:
+      #     - httpd
+      #     - php
+      #   state: latest
+      # when: ansible_distribution == "CentOS"
+
+# runs only on db_servers defined in the `inventory` file
+- hosts: db_servers
+  become: true
+  tasks:
+    - name: install mariadb package (CentOS)
+      tags: centos,mariadb
+      # dnf:
+      #   name: mariadb
+      #   state: latest
+      # when: ansible_distribution == "CentOS"
+
+    - name: install mariadb package (Ubuntu)
+      tags: ubuntu,db,mariadb
+      # apt:
+      #   name: mariadb-server
+      #   state: latest
+      # when: ansible_distribution == "Ubuntu"
+
+# runs only on file_servers defined in the `inventory` file
+- hosts: file_servers
+  become: true
+  tasks:
+    - name: install samba package
+      tags: samba
+      # package:
+      #   name: samba
+      #   state: latest
+
+```
+
+**1. List all tags in a playbook** 
+
 ```bash
 # List the available tags in a playbook
 ansible-playbook --list-tags site_with_tags.yml
 ```
+
+**2. Run a playbook with a specific tag**
 
 ```bash
 # Examples of running a playbook but targeting specific tags
@@ -326,11 +434,18 @@ ansible-playbook --tags centos --ask-become-pass site_with_tags.yml
 ansible-playbook --tags apache --ask-become-pass site_with_tags.yml
 ```
 
-## 🗂️ File Management & downloading Binaries
-- You can copy files from Local System to all the other servers 
-- Also, if we want we can download binaries like Terraform, Unzip, etc on a workstation locally or other servers.
+**3. Run a playbook with multiple tags**
 
-### 1. Example of copying file from local to all the web servers
+```bash
+# target multiple tags
+ansible-playbook --tags "apache,db" --ask-become-pass site_with_tags.yml
+```
+
+## 🗂️ File management & downloading binaries
+- You can copy files from Local System to all the other servers 
+- We can also download binaries like Terraform, Unzip, etc on a workstation locally or on other servers.
+
+**1. Example of copying file from local to all the web servers**
 
 ```yaml
 # Example of copying file from local to all the web servers 
@@ -340,14 +455,15 @@ ansible-playbook --tags apache --ask-become-pass site_with_tags.yml
     - name: copy html file for site
         tags: apache,apache,apache2,httpd
         copy:
-        src: default_site.html
-        dest: /var/www/html/index.html
-        owner: root
-        group: root
-        mode: 0644
+          src: default_site.html
+          dest: /var/www/html/index.html
+          owner: root
+          group: root
+          mode: 0644
 ```
 
-### 2. Example of downloading binaries in local workstation
+**2. Example of downloading binaries in local workstation**
+
 ```yaml
 # Example of downloading binaries in local workstation
 - hosts: workstations
@@ -361,18 +477,19 @@ ansible-playbook --tags apache --ask-become-pass site_with_tags.yml
    - name: install terraform
      unarchive:
       src: https://releases.hashicorp.com/terraform/0.12.28/terraform_0.12.28_linux_amd64.zip # download link address
-      dest: /usr/local/bin # here the binary will be downloaded
-      remote_src: yes # to tell it is downloaded
+      dest: /usr/local/bin # binary will be downloaded here
+      remote_src: yes # notify ansible that this package is from the internet and not a package manager
       mode: 0755
       owner: root
       group: root
 ```
 
-### 3. Run the playbook
+**3. Run the playbook**
 
 ```shell
 ansible-playbook --ask-become-pass file_management.yml
 ```
+
 ## ⚙️ Services
 - It is a module that can be used to start, stop, restart, or reload services on remote hosts. This is useful for managing the state of services, especially when deploying updates or changes.
 
@@ -381,7 +498,7 @@ ansible-playbook --ask-become-pass file_management.yml
 # enabling it in case the server goes down to restart httpd automatically
 - name: start and enable httpd (CentOS)
      tags: apache,centos,httpd
-     service:
+     service: # module to start/stop/restart/enable a service
        name: httpd
        state: started
        enabled: yes
