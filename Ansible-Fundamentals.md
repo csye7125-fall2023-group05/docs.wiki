@@ -170,7 +170,7 @@ ansible all -m apt -a upgrade=dist --become --ask-become-pass
  ansible-playbook --ask-become-pass install_apache.yml
 ```
 
-## 🎯 Targeting specific Nodes
+## 🎯 Conditionals
 - Lets say you 3 servers one for front end, second one contains some business logic as in REST API, and last one is a DB server
 - So, we would have to target specific servers for specific configurations
 - Need to create groups in inventory file, ex: one for `db_servers`, `file_servers`, `web_servers`
@@ -200,6 +200,7 @@ ansible all -m apt -a upgrade=dist --become --ask-become-pass
      dnf:
        update_only: yes
        update_cache: yes
+     # we can use the various variables that we get using the module `gather_facts`
      when: ansible_distribution == "CentOS"
  
    - name: install updates (Ubuntu)
@@ -230,6 +231,82 @@ ansible all -m apt -a upgrade=dist --become --ask-become-pass
      when: ansible_distribution == "CentOS"
 
 ```
+
+- To include multiple distros in a single task:
+```yaml
+---
+tasks:
+    - name: "update repository index"
+      apt:
+        update_cache: true
+      when: ansible_distribution in ["Debian", "Ubuntu"]
+```
+
+## 📑 Consolidated playbooks (w/ variables)
+
+- We can make the above playbook even more modular and use variables in places for an easier configuration.
+
+1. Variables in the inventory
+
+```ini
+# inventory
+10.0.0.136 apache_package=apache2 php_package=libapache2-mod-php
+10.0.0.146 apache_package=apache2 php_package=libapache2-mod-php
+pihole  apache_package=httpd php_package=php
+```
+
+```yaml
+---
+# ansible-playbook --ask-become-pass install_apache.yml
+- hosts: all
+  become: true
+  tasks:
+    # Ubuntu server setup
+    - name: "install the apache2 and php package for Ubuntu"
+      apt:
+        name:
+          - "{{ apache_package }}"
+          - "{{ php_package }}"
+        state: latest
+        update_cache: true
+      when: ansible_distribution == "Ubuntu"
+
+    # CentOS server setup
+    - name: "install the apache and php package for CentOS"
+      dnf:
+        name:
+          - httpd
+          - php
+        state: latest
+        update_cache: true
+      when: ansible_distribution == "CentOS"
+
+```
+
+We can further shorten our `yaml` file to a single play by defining a single `package` instead of 2 different plays for `apt` and `dnf`, for different distros.
+
+2. Using `package`
+
+[Package](https://docs.ansible.com/ansible/latest/collections/ansible/builtin/package_module.html) is a module in ansible that is a generic package manager and it automatically uses the underlying package manager for the hosts or servers.
+
+```yaml
+---
+# ansible-playbook --ask-become-pass install_apache.yml
+- hosts: all
+  become: true
+  tasks:
+    # Ubuntu server setup
+    - name: "install the apache and php"
+      package:
+        name:
+          - "{{ apache_package }}"
+          - "{{ php_package }}"
+        state: latest
+        update_cache: true
+
+```
+
+> NOTE: It can be argued that `package` may or may not be the best way to handle multi-distribution linux shop since we are hard-coding the package names. But this again is scenario and admin based.
 
 ## 🏷️ Tags
 - Used to run `SPECIFIC TASK` in the playbook instead of running all the tasks for testing just one change in one task
