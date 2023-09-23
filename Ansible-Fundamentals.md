@@ -837,3 +837,24 @@ cd roles/base && mkdir -p handlers && cd handlers && touch main.yml
 ```bash
 ansible-playbook --check playbook.yaml
 ```
+
+## 🔩 Miscellaneous
+
+### 🗃️ Folder structure
+
+Subdirectories:
+
+```shell
+mkdir -p defaults files handlers meta tasks templates tests vars
+```
+
+> NOTE: anything that is not a `Jinja2` template goes into the `files` folder.
+
+### ▶️ Running ansible playbooks
+
+Use the following command to run an asible playbook with custom (local) variables:
+
+```shell
+# key_state: absent/present
+ansible-playbook import-ssh-key.yml -e @vars.yml -vvvv
+```
