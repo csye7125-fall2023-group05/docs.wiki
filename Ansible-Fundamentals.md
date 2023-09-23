@@ -72,7 +72,7 @@ ansible all -m gather_facts
 ansible all -m gather_facts --limit <server-ip-or-hostname>
 ```
 
-### Ansible config file
+### 📝 Ansible config file
 
 The `ansible.cfg` file can be used to setup some default values when running the ansible command.
 
@@ -580,7 +580,7 @@ private_key_file = ~/.ssh/raspberrypi
 remote_user = simone
 ```
 
-> NOTE: There are a couple of more ways to use the `authorized_keys` module.
+> NOTE: There are a couple of more ways to use the [`authorized_keys` module](https://docs.ansible.com/ansible/latest/collections/ansible/posix/authorized_key_module.html).
 
 ```yml
 - name: Set authorized key taken from file
@@ -671,19 +671,39 @@ ansible-playbook --ask-become-pass bootstrap.yml # ``ask-become-pass required fo
 ansible-playbook site.yml
 ```
 
-## 🔁 Task Iteration with Loops
-- [WIP]
-
-## 🪄 Ansible Handlers
-- They are executed only once.
-- Executed at the very end.
-
 ## 🥷 Anisble Roles
 - Create Roles basically an Ansible PlayBook only
 - Add all the plays(tasks) in that particular role
 - For example, you can add some Bootstrapping scripts as Plays like an apt-get update 
 - These types of roles can be used to set up a server which has nothing on it.
 - So, this can actually download all the latest packages required by the system.
+
+We need to create a new dir called `roles` in the base repository and sub-folders within it according to the name of the roles we want.
+- Each of these sub-directories for roles will have another directory called `tasks`.
+- The tasks folder will contain the playbook for the tasks associated with that role. These "task books" are where we define the actual task associated with the specific servers.
+- We will name these "task books" as `main.yml`.
+
+```bash
+# create roles dir
+mkdir -p roles && cd roles/
+# create sub-dirs for each role
+mkdir -p base workstations web_servers db_servers file_servers
+# tasks dirs within each role sub-dir
+mkdir -p base/tasks workstations/tasks web_servers/tasks db_servers/tasks file_servers/tasks
+# creating the taskbooks
+touch base/tasks/main.yml workstations/tasks/main.yml web_servers/tasks/main.yml db_servers/tasks/main.yml file_servers/tasks/main.yml
+```
+
+> NOTE: Any role using files should also have a `files/` dir to store the files for that role (within the `role` dir, alongside with the `tasks` dir)
+
+Refer the [`site.yml`](https://github.com/pwncorp/docs/blob/master/1-ansible/raspberry-pi/site.yml) and [`roles/`](https://github.com/pwncorp/docs/blob/master/1-ansible/raspberry-pi) for detailed code.
+
+## 🔁 Task Iteration with Loops
+- [WIP]
+
+## 🪄 Ansible Handlers
+- They are executed only once.
+- Executed at the very end.
 
 ## ✅ Running playbooks in check mode
 - Ansible’s `check` mode allows you to execute a playbook without applying `ANY ALTERATIONS` to your systems.
