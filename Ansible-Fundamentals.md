@@ -524,9 +524,39 @@ ansible-playbook --ask-become-pass file_management.yml
      when: httpd.changed  # this play check if changed then run this which will restart the server 
 ```
 
-## 🧾 Variables
+## 🧾 Registered Variables
 - Registered Variables -> One can capture the output of a command by using the register statement.
 - The output is saved into a variable that could be used later for either debugging purposes or in order to achieve something else, such as a particular configuration based on a command's output.
+
+## 👥 Adding users & bootstrapping
+
+- Create users and provide them privileges using ansible with the `user` module.
+- We can also add ssh-keys for these users to the servers using ansible module `authorized_keys`.
+
+```yaml
+- hosts: all
+  become: true
+  tasks:
+    - name: create user simone
+      tags: always
+      user:
+        name: simone
+        groups: root
+
+    - name: add ssh-key for simone
+      tags: always
+      authorized_keys:
+        user: simone
+        key: "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQChspJkMu9vZ2BmL3X2R8hVBHzT1BXZklUTPwmd8vq5DrpX4SZ9wTymwPm0EoeS2Fp6KDyAAKY88p7m6SRSpC0/KJtBQK4JVjpVTnWI3DYATb2amkomJpicAsc2Hbb+EBkDgF7rznQo7VLmQ3nSNG72Qm1oL5/WU3fjroiIFXH09zf3Cv0FCdIuuwnfx6KIFA4OxT2a1Yh5XdEGCAR3ucmAjSNdsHvzjMsYjpiWbK9vMzmAp2P7Z9v/9xVVeCUzMick8JvOGBHpt3DwHP7i88/X5Ym/f1aZxF19LKdK12p1/P9qD5f0TkdTQI2nVcUUPPMghwqqs86kFmGL0rPBrAD/WjI1i53xcY+VxgRdcPUjZKbHbJE/wM8v8Gz7VvqmvYm601nHgKmeYekZ0DWJw5e1xucfYLgygnWDv24MSBCMsGIMFfRX0b+IOKH+YPoXWsKU9ZDyyBN4C38kHjgFHcJ8zQA0XlBMv7JilNxvIWHUKQlZlvXnDnhl3Zil+oTB/0s= host@example.com"
+
+    - name: add sudoers file for simone
+      tags: always
+      copy:
+        src: sudoer_simone
+        dest: /etc/sudoers.d/simone
+        owner: root
+        group: root
+```
  
 ## 🔁 Task Iteration with Loops
 - [WIP]
