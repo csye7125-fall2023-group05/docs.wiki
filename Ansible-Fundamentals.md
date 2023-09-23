@@ -762,6 +762,70 @@ touch main.yml
 -   when: apache.changed
 ```
 
+## 💾 Templates
+
+_ Create ssh templates to configure the ssh service. The ssh config file is present at `/etc/ssh/sshd_config` in most of the linux distros.
+- The config may vary according to distros, but the location of the config file remains the same.
+
+```bash
+#since we want this config for all servers
+cd roles/base
+mkdir -p templates && cd templates
+# copy default sshd_config in Jinja2 template
+cp /etc/ssh/sshd_config sshd_config_ubuntu.j2
+```
+
+- In order to copy this file from a server:
+
+```bash
+scp 172.16.250.248:/etc/sshd/sshd_config sshd_config_centos.js
+# in case the above cmd says permission denied, ssh into the server and type:
+chmod a+r /etc/ssh/sshd_config
+# to revert the permissions:
+chmod o-r /etc/ssh/sshd_config
+```
+
+- Add the following line to the ubuntu and centos jinja2 templates: `AllowUsers {{ ssh_users }}`
+
+- Next, we need to update the host_vars files for each server.
+
+```diff
+# for ubuntu servers
++ ssh_users: "sid simone"
++ ssh_template_file: "sshd_config_ubuntu.js"
+# for centos servers
++ ssh_users: "sid simone"
++ ssh_template_file: "sshd_config_centos.js"
+```
+
+- Finally, we will add a play to the `main.yml` in the `base` role:
+
+```yml
+- name: generate ssh_config from template
+  tags: ssh
+  template:
+    src: "{{ ssh_template_file }}"
+    dest: /etc/ssh/sshd_config
+    owner: root
+    group: root
+    mode: 0644
+  notify: restart_sshd
+```
+
+```bash
+# create handlers in base role
+cd roles/base && mkdir -p handlers && cd handlers && touch main.yml
+```
+
+- Add `restart_sshd` handler for the `base` role:
+
+```yml
+- name: restart_sshd
+  service:
+    name: sshd
+    state: restarted
+```
+
 ## 🔁 Task Iteration with Loops
 - [WIP]
 
