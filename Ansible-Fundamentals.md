@@ -491,7 +491,9 @@ ansible-playbook --ask-become-pass file_management.yml
 ```
 
 ## ⚙️ Services
+
 - It is a module that can be used to start, stop, restart, or reload services on remote hosts. This is useful for managing the state of services, especially when deploying updates or changes.
+- This is not the best approach, a better approach is using [`handlers`](https://github.com/pwncorp/docs/wiki/Ansible-Fundamentals#-ansible-handlers)
 
 ```yaml
 # changes related to start httpd automatically and 
@@ -696,14 +698,72 @@ touch base/tasks/main.yml workstations/tasks/main.yml web_servers/tasks/main.yml
 
 > NOTE: Any role using files should also have a `files/` dir to store the files for that role (within the `role` dir, alongside with the `tasks` dir)
 
-Refer the [`site.yml`](https://github.com/pwncorp/docs/blob/master/1-ansible/raspberry-pi/site.yml) and [`roles/`](https://github.com/pwncorp/docs/blob/master/1-ansible/raspberry-pi) for detailed code.
+Refer the [`site.yml`](https://github.com/pwncorp/docs/blob/master/1-ansible/raspberry-pi/site.yml) and [`roles/`](https://github.com/pwncorp/docs/blob/master/1-ansible/raspberry-pi/roles) for detailed code.
+
+## 🧾 Host Variables
+
+- These help us generalize our playbooks and have more control, plus it is easier to read and manage longer playbooks.
+- These variables co-relate to the variables defined in [this section](https://github.com/pwncorp/docs/wiki/Ansible-Fundamentals#-consolidated-playbooks-w-variables--conditionals).
+- Create a new dir in the root folder called `host_vars/`.
+- Create files for each host here with their hostname or ip-addresses or dns-name (in the inventory file).
+
+```bash
+mkdir -p host_vars && cd host_vars
+touch 172.16.250.132.yml 172.16.250.133.yml 172.16.250.134.yml 172.16.250.135.yml 172.16.250.248.yml
+```
+
+```yml
+# 172.16.250.132.yml Ubuntu server
+apache_package_name: apache2
+apache_service: apache2
+php_package_name: libapache2-mod-php
+# 172.16.250.132.yml CentOS server
+apache_package_name: httpd
+apache_service: httpd
+php_package_name: php
+# ... for other servers as well
+```
+
+We can now use these variables within our `roles` for each "taskbook".
+
+## 🪄 Ansible Handlers
+
+- A handler is `triggered` and any one of the plays in a playbook and taskbook can trigger that change.
+- [Previous approach](https://github.com/pwncorp/docs/wiki/Ansible-Fundamentals#%EF%B8%8F-services) is not the best method to handle/register changes using ansible.
+- We can use handlers to restart a service if the registered variables register a change.
+- They are executed only once.
+- They notify ansible and execute at the very end.
+- Registers cannot handle multiple changes as efficiently as handlers do, hence it is best practice to use handlers.
+
+We need to create a `handlers` dir in the role we need to register changes and notify ansible about it and create a file called `main.yml` inside it.
+
+```bash
+cd roles/web_service && mkdir -p handlers && cd handlers/
+touch main.yml
+```
+
+```yml
+# handlers/main.yml
+- name: restart_apache
+  service:
+    name: "{{ apache_service }}"
+    state: restarted
+```
+
+```diff
+- registered: apache
++ notify: restart_apache # notify a play called `restart_apache`
+
+- - name: restart httpd (CentOS)
+-   tags: apache,centos,httpd
+-   service:
+-     name: "{{ apache_service }}"
+-     state: restarted
+-   when: apache.changed
+```
 
 ## 🔁 Task Iteration with Loops
 - [WIP]
-
-## 🪄 Ansible Handlers
-- They are executed only once.
-- Executed at the very end.
 
 ## ✅ Running playbooks in check mode
 - Ansible’s `check` mode allows you to execute a playbook without applying `ANY ALTERATIONS` to your systems.
