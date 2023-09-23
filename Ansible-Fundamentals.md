@@ -530,6 +530,8 @@ ansible-playbook --ask-become-pass file_management.yml
 
 ## 👥 Adding users & bootstrapping
 
+**1. Adding users**
+
 - Create users and provide them privileges using ansible with the `user` module.
 - We can also add ssh-keys for these users to the servers using ansible module `authorized_keys`.
 
@@ -543,12 +545,14 @@ ansible-playbook --ask-become-pass file_management.yml
         name: simone
         groups: root
 
+    # ansible ssh public key
     - name: add ssh-key for simone
       tags: always
       authorized_keys:
         user: simone
         key: "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQChspJkMu9vZ2BmL3X2R8hVBHzT1BXZklUTPwmd8vq5DrpX4SZ9wTymwPm0EoeS2Fp6KDyAAKY88p7m6SRSpC0/KJtBQK4JVjpVTnWI3DYATb2amkomJpicAsc2Hbb+EBkDgF7rznQo7VLmQ3nSNG72Qm1oL5/WU3fjroiIFXH09zf3Cv0FCdIuuwnfx6KIFA4OxT2a1Yh5XdEGCAR3ucmAjSNdsHvzjMsYjpiWbK9vMzmAp2P7Z9v/9xVVeCUzMick8JvOGBHpt3DwHP7i88/X5Ym/f1aZxF19LKdK12p1/P9qD5f0TkdTQI2nVcUUPPMghwqqs86kFmGL0rPBrAD/WjI1i53xcY+VxgRdcPUjZKbHbJE/wM8v8Gz7VvqmvYm601nHgKmeYekZ0DWJw5e1xucfYLgygnWDv24MSBCMsGIMFfRX0b+IOKH+YPoXWsKU9ZDyyBN4C38kHjgFHcJ8zQA0XlBMv7JilNxvIWHUKQlZlvXnDnhl3Zil+oTB/0s= host@example.com"
 
+    # allow sudo without password
     - name: add sudoers file for simone
       tags: always
       copy:
@@ -557,7 +561,116 @@ ansible-playbook --ask-become-pass file_management.yml
         owner: root
         group: root
 ```
- 
+
+- Add the `sudoer_simone` file inside the `./files` dir.
+
+```txt
+simone ALL=(ALL) NOPASSWD: ALL
+```
+
+> NOTE: we can remove the `--ask-become-pass` cmd line parameter by updating our `ansivle.cfg` file.
+
+- Update the `ansible.cfg` file to remove `--ask-become-pass` cmd line parameter.
+
+```ini
+# this file is read by ansible whenever we run it
+[defaults]
+inventory = inventory
+private_key_file = ~/.ssh/raspberrypi
+remote_user = simone
+```
+
+> NOTE: There are a couple of more ways to use the `authorized_keys` module.
+
+```yml
+- name: Set authorized key taken from file
+  ansible.posix.authorized_key:
+    user: charlie
+    state: present
+    key: "{{ lookup('file', '/home/sid/.ssh/raspberrypi.pub') }}"
+
+- name: Set authorized keys taken from url
+  ansible.posix.authorized_key:
+    user: charlie
+    state: present
+    key: https://github.com/sid.keys
+```
+
+**2. Bootstrapping**
+
+- We can now bootstrap our servers with package updates and setting up users before we configure the various servers, i.e., `web_server`, `db_server` and `file_server`.
+- This helps us setup servers with the default users and elevated permissions required on all the servers.
+
+```yml
+---
+# ansible-playbook --ask-become-pass bootstrap.yml
+
+# runs on all servers
+- hosts: all
+  become: true
+  tasks:
+    # `pre_tasks:` can be used with roles when we want to mandate some things to run before others
+    - name: install updates (CentOS)
+      tags: always
+      dnf:
+        update_only: true
+        update_cache: true
+      when: ansible_distribution = "CentOS"
+
+    - name: install updates (Ubuntu)
+      tags: always
+      apt:
+        upgrade: dist
+        update_cache: true
+      when: ansible_distribution == "Ubuntu"
+
+- hosts: all
+  become: true
+  tasks:
+    - name: create user simone
+      tags: always
+      user:
+        name: simone
+        groups: root
+
+    - name: add ssh-key for simone
+      tags: always
+      authorized_keys:
+        user: simone
+        # ansible ssh public key
+        key: "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQChspJkMu9vZ2BmL3X2R8hVBHzT1BXZklUTPwmd8vq5DrpX4SZ9wTymwPm0EoeS2Fp6KDyAAKY88p7m6SRSpC0/KJtBQK4JVjpVTnWI3DYATb2amkomJpicAsc2Hbb+EBkDgF7rznQo7VLmQ3nSNG72Qm1oL5/WU3fjroiIFXH09zf3Cv0FCdIuuwnfx6KIFA4OxT2a1Yh5XdEGCAR3ucmAjSNdsHvzjMsYjpiWbK9vMzmAp2P7Z9v/9xVVeCUzMick8JvOGBHpt3DwHP7i88/X5Ym/f1aZxF19LKdK12p1/P9qD5f0TkdTQI2nVcUUPPMghwqqs86kFmGL0rPBrAD/WjI1i53xcY+VxgRdcPUjZKbHbJE/wM8v8Gz7VvqmvYm601nHgKmeYekZ0DWJw5e1xucfYLgygnWDv24MSBCMsGIMFfRX0b+IOKH+YPoXWsKU9ZDyyBN4C38kHjgFHcJ8zQA0XlBMv7JilNxvIWHUKQlZlvXnDnhl3Zil+oTB/0s= host@example.com"
+    # allow sudo without password
+    - name: add sudoers file for simone
+      tags: always
+      copy:
+        src: sudoer_simone
+        dest: /etc/sudoers.d/simone
+        owner: root
+        group: root
+        mode: 0440
+
+```
+
+```diff
+# site.yml -> updating the repository index
+# update_only option in the package manager line (dnf/apt) -> now only updates repo cache
+apt:
+- update_only: true
+  update_cache: true
+dnf:
+- update_only: true
+  update_cache: true
+# changed_when is a new ansible module
++ changed_when: false
+```
+
+- Once we configure the `bootstrap.yml` and `site.yml` files, we can then bootstrap our servers and run the `site.yml` playbook.
+
+```bash
+ansible-playbook --ask-become-pass bootstrap.yml # ``ask-become-pass required for new servers setup
+ansible-playbook site.yml
+```
+
 ## 🔁 Task Iteration with Loops
 - [WIP]
 
