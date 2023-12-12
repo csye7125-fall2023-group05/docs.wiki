@@ -1,8 +1,8 @@
 # Intro
 
-Microservices, containers, and container orchestration have fundamentally changed how distributed systems are developed. This course covers a collection of repeatable, generic software design patterns such as Sidecar pattern, Ambassador pattern, Adapter pattern, Event-Driven, Stream & Batch Processing, Containers & Container Orchestration, Replication, Partitioning, Transactions, Consistency, and Consensus to help make the development of reliable distributed systems more approachable and efficient. You will learn the common language and framework these patterns provide. We will try to find useful ways of thinking about distributed systems and just how they work, but also why they work, and what questions we need to ask. After the course, you will be in a great position to decide which kind of technology is appropriate for which purpose and understand how these patterns can be combined to form the foundation of good application architecture. The lectures and assignments aim to help you build skills to develop applications for hybrid cloud and run existing monolithic applications side by side with microservices without a complete rewrite.
+Microservices, containers, and container orchestration have fundamentally changed how distributed systems are developed. This course covers a collection of repeatable, generic software design patterns such as Sidecar pattern, Ambassador pattern, Adapter pattern, Event-Driven, Stream & Batch Processing, Containers & Container Orchestration, Replication, Partitioning, Transactions, Consistency, and Consensus to help make the development of reliable distributed systems more approachable and efficient. We try to find useful ways of thinking about distributed systems and just how they work, but also why they work, and what questions we need to ask. After going through the codebase, you will be in a great position to decide which kind of technology is appropriate for which purpose and understand how these patterns can be combined to form the foundation of good application architecture. The code aims to help build skills to develop applications for hybrid cloud and run existing monolithic applications side by side with microservices without a complete rewrite.
 
-# Code Quality
+## Code Quality
 
 Here are a few things in order to maintain code quality and structure when working with a team of engineers:
 
@@ -22,7 +22,7 @@ The Conventional Commits specification is a lightweight convention on top of com
 
 The commit message should be structured as follows:
 
-```
+```ini
 <type>[optional scope]: <description>
 
 [optional body]

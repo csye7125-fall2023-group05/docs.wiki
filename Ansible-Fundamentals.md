@@ -4,41 +4,53 @@ The very basics on how to get started with Ansible
 
 [Install Ansible on your workstation](https://docs.ansible.com/ansible/latest/installation_guide/intro_installation.html)
 
-## 🔐 Configure SSH keys
+## Configure SSH keys
+
 - Install ssh key pair on your `workstation` and `servers`
   - Generate ssh key-pair
+
   ```shell
   # create a private key and a .pub public key
   ssh-keygen -t ed25519 -C "description"
   # follow the on-screen instructions to generate the ssh-key
   ```
+
   - Add the generated ssh-keys to `known_hosts`
+
   ```shell
   ssh-add <keyname>
   ```
+
   - `Dump/ copy` the **public key** to all the other servers to which the main ansible machine is going to talk to.
+
   ```bash
   # comand to copy ssh public key from the main workstation to the server in order for the main server to talk to the target server
-  ssh-copy-id -i ~/.ssh/<keyname>.pub <server-ip-or-hostname> 
+  ssh-copy-id -i ~/.ssh/<keyname>.pub <server-ip-or-hostname>
   ```
+
   - List active keys:
+
   ```shell
   ssh-add -L
   ```
+
   - Remove an ssh-key:
+
   ```shell
   ssh-add -D <keyname>
   ```
+
 - Keep the _private key_ on the workstation that the Ansible will use to ssh to other servers
 
-## 💾 Inventory file
+## Inventory file
+
 - Add all the `IP` or `Hostnames` of the server you want ansible to connect to and work with
 - Dynamic Inventory is also supported in Ansible
 - For Dynamic just get the server info from the cloud provider.
-  
 
-## ⏱️ Connection check
-- In order to check the connection to all the servers from the main where ansible is installed 
+## Connection check
+
+- In order to check the connection to all the servers from the main where ansible is installed
 
 ```ini
 # create a file `inventory`
@@ -72,7 +84,7 @@ ansible all -m gather_facts
 ansible all -m gather_facts --limit <server-ip-or-hostname>
 ```
 
-### 📝 Ansible config file
+### Ansible config file
 
 The `ansible.cfg` file can be used to setup some default values when running the ansible command.
 
@@ -84,6 +96,7 @@ The `ansible.cfg` file can be used to setup some default values when running the
 inventory = <filename>
 private_key_file = ~/.ssh/<filename>
 ```
+
 This will help us shorten our ansible commands and avoid passing long command line options.
 
 ```bash
@@ -91,9 +104,10 @@ This will help us shorten our ansible commands and avoid passing long command li
 # ansible all --key-file ~/.ssh/<filename> -i inventory -m ping
 # is shortened to:
 ansible all -m ping
-``` 
+```
 
 Output:
+
 ```txt
 pihole | SUCCESS => {
     "ansible_facts": {
@@ -104,7 +118,8 @@ pihole | SUCCESS => {
 }
 ```
 
-## ⌨️ AdHoc Commands 
+## AdHoc Commands
+
 - Some commands which require sudo privileges to work with.
 - Elevated privileges can be achieved using the below syntax.
 
@@ -114,7 +129,7 @@ ansible all -m apt -a update_cache=true --become --ask-become-pass
 # -m apt is for ubuntu/debian distros
 ```
 
-Output: 
+Output:
 
 ```txt
 BECOME password:
@@ -130,7 +145,7 @@ pihole | CHANGED => {
 
 ```bash
 # Install a package named tmux via the apt module
-# Equivalent to sudo apt-get install tmux 
+# Equivalent to sudo apt-get install tmux
 ansible all -m apt -a name=tmux --become --ask-become-pass
 ```
 
@@ -148,8 +163,9 @@ ansible all -m apt -a upgrade=dist --become --ask-become-pass
 
 > Learn more about apt modules here: [ansible.builtin.apt module](https://docs.ansible.com/ansible/latest/collections/ansible/builtin/apt_module.html#ansible-collections-ansible-builtin-apt-module)
 
-## 📖 Playbooks 
-- Before Ansible runs any playbooks or before running any commands on servers it will `First Gather Facts` and do the further things. 
+## Playbooks
+
+- Before Ansible runs any playbooks or before running any commands on servers it will `First Gather Facts` and do the further things.
 - To disable fact gathering for a play, set the `gather_facts` key to no
 - Follow a proper directory structure for defining an ansible playbook. [Ref](https://docs.ansible.com/ansible/latest/tips_tricks/sample_setup.html#sample-directory-layout)
 
@@ -170,17 +186,18 @@ ansible all -m apt -a upgrade=dist --become --ask-become-pass
  ansible-playbook --ask-become-pass install_apache.yml
 ```
 
-## 🎯 Targeting specific nodes
+## Targeting specific nodes
+
 - Lets say you 3 servers one for front end, second one contains some business logic as in REST API, and last one is a DB server
 - So, we would have to target specific servers for specific configurations
 - Need to create groups in inventory file, ex: one for `db_servers`, `file_servers`, `web_servers`
 
 ```ini
-# inventory_group file 
+# inventory_group file
 [web_servers]
 172.16.250.132
 172.16.250.248
- 
+
 [db_servers]
 172.16.250.133
 
@@ -270,11 +287,11 @@ tasks:
       when: ansible_distribution in ["Debian", "Ubuntu"]
 ```
 
-## 📑 Consolidated playbooks (w/ variables & conditionals)
+## Consolidated playbooks (w/ variables & conditionals)
 
-- We can make the above playbook even more modular and use variables in places for an easier configuration.
+We can make the above playbook even more modular and use variables in places for an easier configuration.
 
-1. Variables in the inventory
+- Variables in the inventory
 
 ```ini
 # inventory
@@ -314,7 +331,7 @@ tasks:
 
 We can further shorten our `yaml` file to a single play by defining a single `package` instead of 2 different plays for `apt` and `dnf`, for different distros.
 
-2. Using `package`
+- Using `package`
 
 [Package](https://docs.ansible.com/ansible/latest/collections/ansible/builtin/package_module.html) is a module in ansible that is a generic package manager and it automatically uses the underlying package manager for the hosts or servers.
 
@@ -337,7 +354,8 @@ We can further shorten our `yaml` file to a single play by defining a single `pa
 
 > NOTE: It can be argued that `package` may or may not be the best way to handle multi-distribution linux shop since we are hard-coding the package names. But this again is scenario and admin based.
 
-## 🏷️ Tags
+## Tags
+
 - Used to run `SPECIFIC TASK` in the playbook instead of running all the tasks for testing just one change in one task.
 - So, we dont need to run all the tasks just for one change in other task.
 - We `Tag` all the tasks and then based on that tag we can run that particular task and skip all the other tasks.
@@ -418,7 +436,7 @@ We can further shorten our `yaml` file to a single play by defining a single `pa
 
 ```
 
-**1. List all tags in a playbook** 
+**1. List all tags in a playbook**
 
 ```bash
 # List the available tags in a playbook
@@ -441,17 +459,18 @@ ansible-playbook --tags apache --ask-become-pass site_with_tags.yml
 ansible-playbook --tags "apache,db" --ask-become-pass site_with_tags.yml
 ```
 
-## 🗂️ File management & downloading binaries
-- You can copy files from Local System to all the other servers 
+## File management & downloading binaries
+
+- You can copy files from Local System to all the other servers
 - We can also download binaries like Terraform, Unzip, etc on a workstation locally or on other servers.
 
 **1. Example of copying file from local to all the web servers**
 
 ```yaml
-# Example of copying file from local to all the web servers 
+# Example of copying file from local to all the web servers
 - hosts: web_servers
    become: true
-   tasks:   
+   tasks:
     - name: copy html file for site
         tags: apache,apache,apache2,httpd
         copy:
@@ -473,7 +492,7 @@ ansible-playbook --tags "apache,db" --ask-become-pass site_with_tags.yml
    - name: install unzip
      package:
        name: unzip
- 
+
    - name: install terraform
      unarchive:
       src: https://releases.hashicorp.com/terraform/0.12.28/terraform_0.12.28_linux_amd64.zip # download link address
@@ -490,13 +509,13 @@ ansible-playbook --tags "apache,db" --ask-become-pass site_with_tags.yml
 ansible-playbook --ask-become-pass file_management.yml
 ```
 
-## ⚙️ Services
+## Services
 
 - It is a module that can be used to start, stop, restart, or reload services on remote hosts. This is useful for managing the state of services, especially when deploying updates or changes.
 - This is not the best approach, a better approach is using [`handlers`](https://github.com/pwncorp/docs/wiki/Ansible-Fundamentals#-ansible-handlers)
 
 ```yaml
-# changes related to start httpd automatically and 
+# changes related to start httpd automatically and
 # enabling it in case the server goes down to restart httpd automatically
 - name: start and enable httpd (CentOS)
      tags: apache,centos,httpd
@@ -508,29 +527,30 @@ ansible-playbook --ask-become-pass file_management.yml
 ```
 
 ```yaml
-# If the configuration file is changed and needs a restart so this is how it can be done 
+# If the configuration file is changed and needs a restart so this is how it can be done
 - name: change e-mail address for admin
      tags: apache,centos,httpd
-     lineinfile: #module to be used to change a line 
-       path: /etc/httpd/conf/httpd.conf # path to the file which is to be changed 
+     lineinfile: #module to be used to change a line
+       path: /etc/httpd/conf/httpd.conf # path to the file which is to be changed
        regexp: '^ServerAdmin' # line begin with ServerAdmin
-       line: ServerAdmin somebody@somewhere.net #replace that with this line 
+       line: ServerAdmin somebody@somewhere.net #replace that with this line
      when: ansible_distribution == "CentOS"
      register: httpd # variable declare that stores the state of httpd whether its changed or not
- 
+
 - name: restart httpd (CentOS)
      tags: apache,centos,httpd
      service:
        name: httpd
-       state: restarted 
-     when: httpd.changed  # this play check if changed then run this which will restart the server 
+       state: restarted
+     when: httpd.changed  # this play check if changed then run this which will restart the server
 ```
 
-## 🧾 Registered Variables
+## Registered Variables
+
 - Registered Variables -> One can capture the output of a command by using the register statement.
 - The output is saved into a variable that could be used later for either debugging purposes or in order to achieve something else, such as a particular configuration based on a command's output.
 
-## 👥 Adding users & bootstrapping
+## Adding users & bootstrapping
 
 **1. Adding users**
 
@@ -673,14 +693,16 @@ ansible-playbook --ask-become-pass bootstrap.yml # ``ask-become-pass required fo
 ansible-playbook site.yml
 ```
 
-## 🥷 Anisble Roles
+## Anisble Roles
+
 - Create Roles basically an Ansible PlayBook only
 - Add all the plays(tasks) in that particular role
-- For example, you can add some Bootstrapping scripts as Plays like an apt-get update 
+- For example, you can add some Bootstrapping scripts as Plays like an apt-get update
 - These types of roles can be used to set up a server which has nothing on it.
 - So, this can actually download all the latest packages required by the system.
 
 We need to create a new dir called `roles` in the base repository and sub-folders within it according to the name of the roles we want.
+
 - Each of these sub-directories for roles will have another directory called `tasks`.
 - The tasks folder will contain the playbook for the tasks associated with that role. These "task books" are where we define the actual task associated with the specific servers.
 - We will name these "task books" as `main.yml`.
@@ -700,7 +722,7 @@ touch base/tasks/main.yml workstations/tasks/main.yml web_servers/tasks/main.yml
 
 Refer the [`site.yml`](https://github.com/pwncorp/docs/blob/master/1-ansible/raspberry-pi/site.yml) and [`roles/`](https://github.com/pwncorp/docs/blob/master/1-ansible/raspberry-pi/roles) for detailed code.
 
-## 🧾 Host Variables
+## Host Variables
 
 - These help us generalize our playbooks and have more control, plus it is easier to read and manage longer playbooks.
 - These variables co-relate to the variables defined in [this section](https://github.com/pwncorp/docs/wiki/Ansible-Fundamentals#-consolidated-playbooks-w-variables--conditionals).
@@ -726,7 +748,7 @@ php_package_name: php
 
 We can now use these variables within our `roles` for each "taskbook".
 
-## 🪄 Ansible Handlers
+## Ansible Handlers
 
 - A handler is `triggered` and any one of the plays in a playbook and taskbook can trigger that change.
 - [Previous approach](https://github.com/pwncorp/docs/wiki/Ansible-Fundamentals#%EF%B8%8F-services) is not the best method to handle/register changes using ansible.
@@ -762,9 +784,10 @@ touch main.yml
 -   when: apache.changed
 ```
 
-## 💾 Templates
+## Templates
 
 _ Create ssh templates to configure the ssh service. The ssh config file is present at `/etc/ssh/sshd_config` in most of the linux distros.
+
 - The config may vary according to distros, but the location of the config file remains the same.
 
 ```bash
@@ -826,10 +849,12 @@ cd roles/base && mkdir -p handlers && cd handlers && touch main.yml
     state: restarted
 ```
 
-## 🔁 Task Iteration with Loops
+## Task Iteration with Loops
+
 - [WIP]
 
-## ✅ Running playbooks in check mode
+## Running playbooks in check mode
+
 - Ansible’s `check` mode allows you to execute a playbook without applying `ANY ALTERATIONS` to your systems.
 - You can use check mode to test playbooks before implementing them in a production environment.
 - `Check` mode offers a safe and practical approach to examine the functionality of your playbooks without risking unintended changes to your systems. Moreover, it is a valuable tool for troubleshooting playbooks that are not functioning as expected.
@@ -838,9 +863,9 @@ cd roles/base && mkdir -p handlers && cd handlers && touch main.yml
 ansible-playbook --check playbook.yaml
 ```
 
-## 🔩 Miscellaneous
+## Miscellaneous
 
-### 🗃️ Folder structure
+### Folder structure
 
 Subdirectories:
 
@@ -850,7 +875,7 @@ mkdir -p defaults files handlers meta tasks templates tests vars
 
 > NOTE: anything that is not a `Jinja2` template goes into the `files` folder.
 
-### ▶️ Running ansible playbooks
+### Running ansible playbooks
 
 Use the following command to run an asible playbook with custom (local) variables:
 
