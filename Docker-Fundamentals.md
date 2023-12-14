@@ -1,6 +1,47 @@
-# Docker
+# Linux Containers
+
+Containers are not virtual machines, rather, they are ephemeral (temporary), they come and go readily than a traditional virtual machine. Virtual machines are stand-ins for real hardware. Virtual machines are often long-lived, since they are abstracting a real server.
+
+Containers are small and lightweight since they are just processes and a reference to a layered file-system image (and configuration metadata). There is no copy of data allocated to a container. The container processes run on the Linux kernel, docker daemon is one of the many user space tools/libraries that talks to the kernel to setup containers. They just share the host kernel with other containerized processes.
+
+## What make a process a Container?
+
+- Each containerized process is isolated from other processes running on the same Linux host, using `kernel namespaces`. Kernel namespaces provide a virtualized world for the container processes to run in.
+- Resources consumed by each container processes (memory, cpu, I/O, etc.) are confined to specified limits, using Linux control group (`cgroups`). This helps eliminate noisy neighbor problems (by keeping one container from over-consuming Linux host resources and starving other containers).
+- The ability to isolated containerized processes and confine the resources they consume is what enables multiple application containers to run more securely on a shared Linux host. *The combination of isolation and resource confinement is what makes a Linux process a Linux container.*
+
+### Control Groups (cgroups)
+
+- Resource metering and limiting
+  - memory, CPU, block I/O, network and device node(/dev/) access control
+- Each subsystem (memory, CPU, etc) has a hierarchy (`tree`)
+- Each process belongs to exactly 1 node in each hierarchy
+- Each hierarchy starts with 1 node (`root`)
+- Each node = group of processes (sharing the same resource)
+- When a process is created, it is placed in the same groups as its parent.
+
+### Namespaces
+
+- Provides processes with their own view of the system
+- `cgroups` limit how much resources you can use, therefore namespaces limit what you can see and use.
+- Each process is in one namespace of each type. Processes with a PID namespace only see processes in the same PID namespace.
+- Each PID namespace has its own numbering (starting with 1). When PID 1 goes away, the whole namespace is killed.
+
+### Motivation for containerization
+
+- ***Ease of deployment***: Write Once Run Anywhere.
+- ***Isolation***: Reduced interference between applications.
+- ***Efficiency***: Better resource utilization.
+- ***Better packaging***: Bundling application software and required OS file-systems together in a single standardized image format.
+- Using packaged artifacts to test and deliver the exact same artifact to all systems in the environment.
+- Abstract software applications from the hardware without sacrificing resources.
+
+## Docker
 
 Docker is a platform that enables developers to automate the deployment of applications inside lightweight, portable containers. Containers are a form of virtualization that allows applications and their dependencies to be packaged together in a consistent and reproducible way. Docker provides a standardized way to package, distribute, and run software in containers.
+
+The docker container engine manages the configuration of Linux kernel namespaces, additional security features and cgroups. Docker introduced a layered packaging format for content that runs inside containers. This made it easy for developers to run containers on their local machines and create immutable images that would run consistently across other machines and in different environments.
+The runtime for these containers isn't Docker, it's Linux.
 
 ## Features
 
@@ -13,6 +54,10 @@ Key features of Docker include:
 - ***Orchestration:*** Docker can be used in conjunction with orchestration tools like `Docker Compose` and `Kubernetes` to manage the deployment, scaling, and networking of containerized applications in a clustered environment.
 - ***Resource Efficiency:*** Containers share the host system's kernel and do not require a full operating system, resulting in efficient resource utilization and faster startup times compared to traditional virtual machines.
 
+Every container is based on an image. The image is the underlying definition of a running container. A docker container image is a standard TAR file that combines `rootfs` (container root file system) and a JSON file (container configuration). Docker "tars-up" the rootfs and the JSON file to create the base image. This enables us to install additional content on the rootfs, create a new JSON file, and tar the difference between the original image with updated JSON file. This creates a `layered image`.
+
+> The definition of a container image was eventually standardized by the Open Container Initiative (OCI) standards body as the OCI Image Specification.
+
 ## Installation
 
 To use docker, we need to have the `Docker desktop` installed on our machines. We can do this by visiting [https://www.docker.com/products/docker-desktop/](https://www.docker.com/products/docker-desktop/) to install the latest version of the software from the official source.
@@ -21,6 +66,15 @@ To use docker, we need to have the `Docker desktop` installed on our machines. W
 
 To *dockerize* an application, we need to create a `Dockerfile` that will help the docker service to understand and containerize our application.
 Docker can build images automatically by reading the instructions from a Dockerfile. A Dockerfile is a text document that contains all the commands a user could call on the command line to assemble an image. This page describes the commands you can use in a Dockerfile.
+
+Each line in a Dockerfile creates a new `image layer` that is stored by Docker. The layer contains all the changes that are a result of that command being issued. This means when we build new images, docker will only need to build layers that deviate from our previous builds, we can reuse all the layers that haven't changed.
+
+Once we build the Docker image, we can `push` this image to a `container registry`, which is a web-service from which we can `pull` these images.
+`Container engines` are programs that can pull these images and launch container runtime(s).
+
+`Container storage` is usually a `copy-on-write` (COW) layered filesystem. When we pull a container image from a container registry, we first need to untar the rootfs and place it on the disk. If we have multiple layers that make up our image, each layer is downloaded and stored on a different layer on the COW filesystem. This COW filesystem allows each layer to be stored separately, which maximizes sharing for layered images.
+
+> NOTE: The order of commands in a Dockerfile can have a very significant impact on ongoing build times.
 
 Here is an example of a `Dockerfile` that will create a docker image of an application:
 
@@ -35,18 +89,29 @@ WORKDIR /usr/src/app
 COPY package*.json ./
 
 # commands to run to install dependencies
+# The RUN instruction will execute any commands in a new layer on top of the current image and
+# commit the results. The resulting committed image will be used for the next step in the Dockerfile
 RUN npm install
 
 # copy remaining contents of the base(app) directory to the container WORKDIR
 COPY . .
 
 # port that must be exposed to the client where the application is running in the container
+# EXPOSE specifies which network port the container will listen on at runtime. It does not actually
+# publish the port. It is a type of documentation about which ports are intended to be published.
 # NOTE: we will need to use the -p flag when running a container with this image to expose ports
 EXPOSE 3000
 
 # command to start the application in the container
+# CMD is used to provide defaults for an executing container. There can only be one CMD instruction in
+# a Dockerfile, listing more than one will result in only the last CMD to take effect.
 CMD ["yarn", "start"]
+
+# ENTRYPOINT allows us to configure a container that will run as an executable.
+# ENTRYPOINT ["npm", "run", "start"] # OR ENTRYPOINT npm run start
 ```
+
+> Both `CMD` and `ENTRYPOINT` instructions define what commands get executed when running a container. A Dockerfile must specify at-least one of CMD or ENTRYPOINT commands. `CMD` should be used as a way of defining default args for an `ENTRYPOINT` command or for executing ad-hoc commands in a container. The `CMD` will be overridden when running the container with alternative args.
 
 To ignore files to be copied into the container `WORKDIR`, we can use a special file called `.dockerignore`, which will ignore those files when using the `COPY` command in the Dockerfile during a build.
 
